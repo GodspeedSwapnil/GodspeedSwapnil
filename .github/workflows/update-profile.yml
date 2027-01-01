@@ -1,0 +1,40 @@
+name: Update profile activity
+
+on:
+  schedule:
+    - cron: "23 2 * * *" # daily, off the hour to avoid the busiest queue
+  workflow_dispatch:
+
+permissions:
+  contents: write # only to commit the redrawn files
+
+concurrency:
+  group: update-profile
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Redraw activity
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/generate_activity.py
+
+      - name: Check assets
+        run: python3 scripts/check.py
+
+      - name: Commit if something changed
+        run: |
+          git add assets/generated
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: refresh profile activity"
+          git push
